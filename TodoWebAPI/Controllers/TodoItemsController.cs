@@ -2,7 +2,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using TodoWebAPI.Models;
 
-[Route("api/[controller]")]
+[Route("api/TodoItems")]
 [ApiController]
 public class TodoItemsController : ControllerBase
 {
@@ -15,14 +15,16 @@ public class TodoItemsController : ControllerBase
 
     // GET: api/TodoItem
     [HttpGet]
-    public async Task<ActionResult<IEnumerable<TodoItem>>> GetTodoItem()
+    public async Task<ActionResult<IEnumerable<TodoItemDTO>>> GetTodoItem()
     {
-        return await _context.TodoItems.ToListAsync();
+        return await _context.TodoItems
+            .Select(x => ItemToDTO(x))
+            .ToListAsync();
     }
 
     // GET: api/TodoItem/5
     [HttpGet("{id}")]
-    public async Task<ActionResult<TodoItem>> GetTodoItem(long id)
+    public async Task<ActionResult<TodoItemDTO>> GetTodoItem(long id)
     {
         var todoitem = await _context.TodoItems.FindAsync(id);
 
@@ -31,35 +33,33 @@ public class TodoItemsController : ControllerBase
             return NotFound();
         }
 
-        return todoitem;
+        return ItemToDTO(todoitem);
     }
 
     // PUT: api/TodoItem/5
     // To protect from overposting attacks, see https://go.microsoft.com/fwlink/?linkid=2123754
     [HttpPut("{id}")]
-    public async Task<IActionResult> PutTodoItem(long? id, TodoItem todoitem)
+    public async Task<IActionResult> PutTodoItem(long? id, TodoItemDTO todoDTO)
     {
-        if (id != todoitem.Id)
-        {
+        if (id != todoDTO.Id)
             return BadRequest();
-        }
 
-        _context.Entry(todoitem).State = EntityState.Modified;
+        var todoItem = await _context.TodoItems.FindAsync(id);
+
+        if (todoItem == null)
+            return NotFound();
+
+        // assign dto property values to todoItem.
+        todoItem.Name = todoDTO.Name;
+        todoItem.IsComplete = todoDTO.IsComplete;
 
         try
         {
             await _context.SaveChangesAsync();
         }
-        catch (DbUpdateConcurrencyException)
+        catch (DbUpdateConcurrencyException) when (!TodoItemExists(id))
         {
-            if (!TodoItemExists(id))
-            {
-                return NotFound();
-            }
-            else
-            {
-                throw;
-            }
+            return NotFound();
         }
 
         return NoContent();
@@ -68,12 +68,18 @@ public class TodoItemsController : ControllerBase
     // POST: api/TodoItem
     // To protect from overposting attacks, see https://go.microsoft.com/fwlink/?linkid=2123754
     [HttpPost]
-    public async Task<ActionResult<TodoItem>> PostTodoItem(TodoItem todoitem)
+    public async Task<ActionResult<TodoItemDTO>> PostTodoItem(TodoItemDTO todoDTO)
     {
-        _context.TodoItems.Add(todoitem);
+        var todoItem = new TodoItem
+        {
+            IsComplete = todoDTO.IsComplete,
+            Name = todoDTO.Name
+        };
+
+        _context.TodoItems.Add(todoItem);
         await _context.SaveChangesAsync();
 
-        return CreatedAtAction("GetTodoItem", new { id = todoitem.Id }, todoitem);
+        return CreatedAtAction(nameof(GetTodoItem), new { id = todoItem.Id }, ItemToDTO(todoItem));
     }
 
     // DELETE: api/TodoItem/5
@@ -97,4 +103,12 @@ public class TodoItemsController : ControllerBase
     {
         return _context.TodoItems.Any(e => e.Id == id);
     }
+
+    private static TodoItemDTO ItemToDTO(TodoItem item) =>
+        new TodoItemDTO
+        {
+            Id = item.Id,
+            Name = item.Name,
+            IsComplete = item.IsComplete
+        };
 }

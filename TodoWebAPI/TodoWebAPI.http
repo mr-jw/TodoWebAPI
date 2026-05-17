@@ -1,6 +1,29 @@
-@TodoWebAPI_HostAddress = http://localhost:5223
+@TodoWebAPI_HostAddress = https://localhost:7121
 
 GET {{TodoWebAPI_HostAddress}}/weatherforecast/
 Accept: application/json
+
+###
+
+POST {{TodoWebAPI_HostAddress}}/api/todoitems
+Content-Type: application/json
+
+{
+  "name": "walk dog",
+  "isComplete": true
+}
+
+###
+
+GET {{TodoWebAPI_HostAddress}}/api/todoitems
+
+###
+
+@id=1
+GET {{TodoWebAPI_HostAddress}}/api/todoitems/{{id}}
+
+###
+
+GET {{TodoWebAPI_HostAddress}}/api/TodoItems
 
 ###
